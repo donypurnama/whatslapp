@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect x="0" y="0" width="512" height="512" rx="112" fill="#00575D"/><g transform="translate(49 102) scale(1.96)"><defs>
+<linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#20B2AA"/><stop offset=".48" stop-color="#008C90"/><stop offset="1" stop-color="#00555B"/></linearGradient>
+<linearGradient id="bubble" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FF9C70"/><stop offset="1" stop-color="#FF5A48"/></linearGradient>
+</defs>
+<path d="M17 63 C8 47 19 25 39 25 C50 25 55 31 61 43 L84 88 L106 42 C114 26 127 24 141 31 C153 38 156 52 149 67 L108 146 C100 161 83 162 73 145 Z" fill="#FFFFFF"/>
+<path d="M76 119 L116 43 C125 26 139 24 151 33 C160 40 162 52 157 65 L139 105 L161 125 L180 91 C184 84 192 87 190 96 L165 147 C158 161 141 162 129 150 L105 125 L97 143 C88 160 69 163 57 148 Z" fill="#FFFFFF" opacity=".95"/>
+<path d="M144 12 H176 C194 12 206 25 206 43 V51 C206 69 193 82 175 82 H151 L136 95 L139 78 C127 73 120 63 120 50 V43 C120 25 132 12 144 12Z" fill="url(#bubble)"/>
+<circle cx="147" cy="46" r="5.3" fill="#FFF"/><circle cx="164" cy="46" r="5.3" fill="#FFF"/><circle cx="181" cy="46" r="5.3" fill="#FFF"/></g></svg>

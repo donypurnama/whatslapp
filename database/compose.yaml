@@ -1,0 +1,44 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: sales-ai-mysql
+    restart: unless-stopped
+    ports: 
+      - "127.0.0.1:3307:3306"
+    env_file:
+      - .env
+    command:
+      - --default-authentication-plugin=caching_sha2_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --max-connections=30
+      - --innodb-buffer-pool-size=128M
+    volumes:
+      - sales_ai_mysql_data:/var/lib/mysql
+    networks:
+      - sales-ai-network
+    mem_limit: 512m
+    cpus: 0.75
+    healthcheck:
+      test:
+        - CMD
+        - mysqladmin
+        - ping
+        - -h
+        - 127.0.0.1
+        - -u
+        - root
+        - --password=$${MYSQL_ROOT_PASSWORD}
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+volumes:
+  sales_ai_mysql_data:
+    name: sales_ai_mysql_data
+
+networks:
+  sales-ai-network:
+    name: sales-ai-network
+    driver: bridge

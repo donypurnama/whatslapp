@@ -1,0 +1,16 @@
+{
+  "brand": "WhasLap",
+  "colors": {
+    "primary": "#006E71",
+    "accent": "#FF6B5E",
+    "tealLight": "#20B2AA",
+    "surface": "#E6F7F6",
+    "background": "#F4F6F8",
+    "text": "#0F172A",
+    "secondaryText": "#64748B"
+  },
+  "typography": {
+    "brand": "Plus Jakarta Sans",
+    "ui": "Inter"
+  }
+}

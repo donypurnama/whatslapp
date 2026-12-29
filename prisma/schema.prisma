@@ -1,0 +1,459 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  SALES
+}
+
+enum AIProvider {
+  GEMINI
+  OPENAI
+  CLAUDE
+}
+
+enum InstanceStatus {
+  CONNECTED
+  DISCONNECTED
+  QR_PENDING
+}
+
+enum DocumentStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum ConversationStatus {
+  OPEN
+  CLOSED
+}
+
+enum ConversationMode {
+  AI
+  HUMAN
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  DOCUMENT
+  AUDIO
+  VIDEO
+  OTHER
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  INTERESTED
+  FOLLOW_UP
+  WON
+  LOST
+}
+
+model User {
+  id              String    @id @default(cuid()) @db.VarChar(30)
+  name            String    @db.VarChar(150)
+  email           String    @unique @db.VarChar(191)
+  passwordHash    String    @db.VarChar(255)
+  role            UserRole  @default(ADMIN)
+  isActive        Boolean   @default(true)
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  assignedLeads           Lead[]                   @relation("LeadAssignedTo")
+  memberships             AccountMember[]
+  emailVerificationTokens EmailVerificationToken[]
+}
+
+model WhatsappInstance {
+  id          String         @id @default(cuid()) @db.VarChar(30)
+  gatewayId   String         @unique @db.VarChar(100)
+  name        String         @db.VarChar(100)
+  phoneNumber String?        @db.VarChar(30)
+  status      InstanceStatus @default(DISCONNECTED)
+  aiProvider  AIProvider     @default(GEMINI)
+  aiModel     String         @db.VarChar(100)
+  isAiEnabled Boolean        @default(true)
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  conversations Conversation[]
+}
+
+model Product {
+  id          String   @id @default(cuid()) @db.VarChar(30)
+  sku         String?  @unique @db.VarChar(100)
+  name        String   @db.VarChar(191)
+  description String?  @db.Text
+  price       Decimal? @db.Decimal(15, 2)
+  stock       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model KnowledgeDocument {
+  id            String         @id @default(cuid()) @db.VarChar(30)
+  title         String         @db.VarChar(191)
+  originalName  String         @db.VarChar(255)
+  filePath      String         @db.VarChar(500)
+  mimeType      String         @db.VarChar(100)
+  fileSize      BigInt
+  status        DocumentStatus @default(PENDING)
+  extractedText String?        @db.LongText
+  errorMessage  String?        @db.Text
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model Lead {
+  id            String     @id @default(cuid()) @db.VarChar(30)
+  name          String?    @db.VarChar(150)
+  phoneNumber   String     @db.VarChar(30)
+  source        String?    @db.VarChar(100)
+  status        LeadStatus @default(NEW)
+  notes         String?    @db.Text
+  assignedToId  String?    @db.VarChar(30)
+  lastContactAt DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  assignedTo    User?          @relation("LeadAssignedTo", fields: [assignedToId], references: [id])
+  conversations Conversation[]
+
+  @@index([phoneNumber])
+  @@index([status])
+}
+
+model Conversation {
+  id            String             @id @default(cuid()) @db.VarChar(30)
+  instanceId    String             @db.VarChar(30)
+  leadId        String?            @db.VarChar(30)
+  customerPhone String             @db.VarChar(30)
+  customerName  String?            @db.VarChar(150)
+  status        ConversationStatus @default(OPEN)
+  mode          ConversationMode   @default(AI)
+  lastMessageAt DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  instance WhatsappInstance @relation(fields: [instanceId], references: [id])
+  lead     Lead?            @relation(fields: [leadId], references: [id])
+  messages Message[]
+
+  @@index([customerPhone])
+  @@index([instanceId, status])
+  @@index([lastMessageAt])
+}
+
+model Message {
+  id               String           @id @default(cuid()) @db.VarChar(30)
+  conversationId   String           @db.VarChar(30)
+  gatewayMessageId String?          @db.VarChar(191)
+  direction        MessageDirection
+  type             MessageType      @default(TEXT)
+  content          String?          @db.LongText
+  mediaUrl         String?          @db.VarChar(500)
+  senderName       String?          @db.VarChar(150)
+  isFromAI         Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id])
+
+  @@index([conversationId, createdAt])
+  @@index([gatewayMessageId])
+}
+
+// ==========================================
+// WHATSAPP GATEWAY MANAGEMENT PLATFORM
+// ==========================================
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum AccountMemberRole {
+  OWNER
+  ADMIN
+  DEVELOPER
+  VIEWER
+}
+
+enum GatewayInstanceStatus {
+  CREATING
+  CONNECTED
+  DISCONNECTED
+  QR_PENDING
+  CONNECTING
+  LOGGED_OUT
+  ERROR
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model Account {
+  id     String        @id @default(cuid()) @db.VarChar(30)
+  name   String        @db.VarChar(191)
+  slug   String        @unique @db.VarChar(100)
+  status AccountStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  members     AccountMember[]
+  apiKeys     ApiKey[]
+  instances   GatewayInstance[]
+  requestLogs ApiRequestLog[]
+  clientApps  ClientApp[]
+
+  @@index([status])
+}
+
+model AccountMember {
+  id        String            @id @default(cuid()) @db.VarChar(30)
+  accountId String            @db.VarChar(30)
+  userId    String            @db.VarChar(30)
+  role      AccountMemberRole @default(ADMIN)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, userId])
+  @@index([userId])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid()) @db.VarChar(30)
+  accountId  String    @db.VarChar(30)
+  name       String    @db.VarChar(100)
+  prefix     String    @db.VarChar(20)
+  keyHash    String    @unique @db.VarChar(255)
+  scopes     Json?
+  expiresAt  DateTime?
+  revokedAt  DateTime?
+  lastUsedAt DateTime?
+  instanceId String?   @db.VarChar(30)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  account     Account         @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  instance    GatewayInstance? @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+  requestLogs ApiRequestLog[]
+
+  @@index([accountId])
+  @@index([prefix])
+  @@index([instanceId])
+}
+
+model GatewayInstance {
+  id          String                @id @default(cuid()) @db.VarChar(30)
+  accountId   String                @db.VarChar(30)
+  gatewayId   String                @unique @db.VarChar(100)
+  name        String                @db.VarChar(100)
+  phoneNumber String?               @db.VarChar(30)
+  status      GatewayInstanceStatus @default(CREATING)
+  isActive    Boolean               @default(true)
+  connectedAt DateTime?
+  lastSeenAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  account       Account           @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  webhookConfig WebhookConfig?
+  requestLogs   ApiRequestLog[]
+  deliveries    WebhookDelivery[]
+  apiKeys       ApiKey[]
+  appGrants     ClientAppGrant[]
+  authCodes     ConnectAuthorizationCode[]
+  idempotency   MessageIdempotency[]
+
+  @@index([accountId, status])
+  @@index([phoneNumber])
+}
+
+model ClientApp {
+  id                  String   @id @default(cuid()) @db.VarChar(30)
+  ownerAccountId      String   @db.VarChar(30)
+  ownerUserId         String   @db.VarChar(30)
+  name                String   @db.VarChar(100)
+  logoUrl             String?  @db.VarChar(1000)
+  clientId            String   @unique @db.VarChar(80)
+  clientSecretHash    String   @db.VarChar(64)
+  redirectUris        Json
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  ownerAccount Account          @relation(fields: [ownerAccountId], references: [id], onDelete: Cascade)
+  grants       ClientAppGrant[]
+  authCodes    ConnectAuthorizationCode[]
+
+  @@index([ownerAccountId])
+  @@index([ownerUserId])
+}
+
+model ClientAppGrant {
+  id          String    @id @default(cuid()) @db.VarChar(30)
+  clientAppId String    @db.VarChar(30)
+  instanceId  String    @db.VarChar(30)
+  userId      String    @db.VarChar(30)
+  apiKeyId    String    @unique @db.VarChar(30)
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  clientApp ClientApp       @relation(fields: [clientAppId], references: [id], onDelete: Cascade)
+  instance  GatewayInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@unique([clientAppId, instanceId])
+  @@index([userId])
+}
+
+model ConnectAuthorizationCode {
+  id                  String    @id @default(cuid()) @db.VarChar(30)
+  codeHash            String    @unique @db.VarChar(64)
+  clientAppId         String    @db.VarChar(30)
+  redirectUri         String    @db.VarChar(1000)
+  userId              String    @db.VarChar(30)
+  instanceId          String    @db.VarChar(30)
+  codeChallenge       String    @db.VarChar(128)
+  expiresAt           DateTime
+  usedAt              DateTime?
+  invalidatedAt       DateTime?
+  createdAt           DateTime  @default(now())
+
+  clientApp ClientApp       @relation(fields: [clientAppId], references: [id], onDelete: Cascade)
+  instance  GatewayInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([clientAppId, userId])
+}
+
+model MessageIdempotency {
+  id             String   @id @default(cuid()) @db.VarChar(30)
+  apiKeyId       String   @db.VarChar(30)
+  instanceId     String   @db.VarChar(30)
+  keyHash        String   @db.VarChar(64)
+  requestHash    String   @db.VarChar(64)
+  status         String   @db.VarChar(20)
+  response       Json?
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  instance GatewayInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@unique([apiKeyId, instanceId, keyHash])
+  @@index([expiresAt])
+}
+
+model WebhookConfig {
+  id              String  @id @default(cuid()) @db.VarChar(30)
+  instanceId      String  @unique @db.VarChar(30)
+  url             String  @db.VarChar(1000)
+  secretEncrypted String  @db.Text
+  events          Json?
+  isEnabled       Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  instance GatewayInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+}
+
+model ApiRequestLog {
+  id         String  @id @default(cuid()) @db.VarChar(30)
+  accountId  String  @db.VarChar(30)
+  apiKeyId   String? @db.VarChar(30)
+  instanceId String? @db.VarChar(30)
+  method     String  @db.VarChar(10)
+  path       String  @db.VarChar(500)
+  statusCode Int
+  ipAddress  String? @db.VarChar(45)
+  userAgent  String? @db.Text
+  durationMs Int
+
+  createdAt DateTime @default(now())
+
+  account  Account          @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  apiKey   ApiKey?          @relation(fields: [apiKeyId], references: [id], onDelete: SetNull)
+  instance GatewayInstance? @relation(fields: [instanceId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, createdAt])
+  @@index([apiKeyId])
+  @@index([instanceId])
+  @@index([statusCode])
+}
+
+model WebhookDelivery {
+  id            String                @id @default(cuid()) @db.VarChar(30)
+  instanceId    String                @db.VarChar(30)
+  event         String                @db.VarChar(100)
+  payload       Json
+  status        WebhookDeliveryStatus @default(PENDING)
+  httpStatus    Int?
+  attempts      Int                   @default(0)
+  nextAttemptAt DateTime?
+  deliveredAt   DateTime?
+  lastError     String?               @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  instance GatewayInstance @relation(fields: [instanceId], references: [id], onDelete: Cascade)
+
+  @@index([instanceId, createdAt])
+  @@index([status, nextAttemptAt])
+}
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid()) @db.VarChar(30)
+  userId    String    @db.VarChar(30)
+  tokenHash String    @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model RateLimit {
+  id          String   @id @default(cuid()) @db.VarChar(30)
+  key         String   @unique @db.VarChar(191)
+  count       Int      @default(0)
+  windowStart DateTime
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([expiresAt])
+}
